@@ -1,0 +1,24 @@
+stages:
+  - test
+
+load_test:
+  stage: test
+  image: justb4/jmeter:latest    # JMeter Docker image
+  script:
+    - echo "Running JMeter Load Test..."
+    - jmeter -n -t tests/load_test.jmx -l results/load_test_results.jtl -e -o results/report
+
+    # Extract average response time from results
+    - avg_time=$(grep "SampleTime" results/load_test_results.jtl | awk -F',' '{sum+=$2} END {if (NR>0) print sum/NR; else print 0}')
+
+    # Check if avg_time > 200 ms (threshold)
+    - if (( $(echo "$avg_time > 200" | bc -l) )); then
+        echo "❌ Test failed: Average response time ($avg_time ms) exceeded 200 ms threshold.";
+        exit 1;
+      else
+        echo "✅ Test passed: Average response time ($avg_time ms) is within limits.";
+      fi
+  artifacts:
+    paths:
+      - results/
+    expire_in: 1 week
